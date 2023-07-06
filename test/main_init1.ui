@@ -6,8 +6,8 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>752</width>
-    <height>465</height>
+    <width>687</width>
+    <height>453</height>
    </rect>
   </property>
   <property name="sizePolicy">
@@ -112,6 +112,12 @@
        </item>
        <item row="0" column="1">
         <widget class="QLineEdit" name="edtLJip">
+         <property name="minimumSize">
+          <size>
+           <width>90</width>
+           <height>0</height>
+          </size>
+         </property>
          <property name="text">
           <string>10.10.0.155</string>
          </property>
@@ -150,14 +156,14 @@
         </widget>
        </item>
        <item row="1" column="2">
-        <widget class="QDaqLed" name="ledBeam" native="true">
+        <widget class="QDaqLed" name="ledBeam">
          <property name="sizePolicy">
           <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
            <horstretch>0</horstretch>
            <verstretch>0</verstretch>
           </sizepolicy>
          </property>
-         <property name="color" stdset="0">
+         <property name="color">
           <color>
            <red>0</red>
            <green>255</green>
@@ -567,7 +573,7 @@ QLineEdit:!enabled { color: rgb(169,169,169); font: bold 20pt &quot;DejaVu Sans&
       </layout>
      </item>
      <item>
-      <widget class="QDaqPlotWidget" name="plotIbvst" native="true">
+      <widget class="QDaqPlotWidget" name="plotIbvst">
        <property name="sizePolicy">
         <sizepolicy hsizetype="MinimumExpanding" vsizetype="MinimumExpanding">
          <horstretch>0</horstretch>
@@ -580,13 +586,13 @@ QLineEdit:!enabled { color: rgb(169,169,169); font: bold 20pt &quot;DejaVu Sans&
          <height>300</height>
         </size>
        </property>
-       <property name="title" stdset="0">
-        <string>Beam Current</string>
+       <property name="title">
+        <string/>
        </property>
-       <property name="xlabel" stdset="0">
+       <property name="xlabel">
         <string>time</string>
        </property>
-       <property name="ylabel" stdset="0">
+       <property name="ylabel">
         <string>nA</string>
        </property>
        <property name="timeScaleX" stdset="0">
@@ -669,15 +675,15 @@ QLineEdit:!enabled { color: rgb(169,169,169); font: bold 20pt &quot;DejaVu Sans&
  </widget>
  <customwidgets>
   <customwidget>
+   <class>QDaqLed</class>
+   <extends>QWidget</extends>
+   <header>qled.h</header>
+  </customwidget>
+  <customwidget>
    <class>QDaqPlotWidget</class>
    <extends>QWidget</extends>
    <header>QDaqPlotWidget.h</header>
    <container>1</container>
-  </customwidget>
-  <customwidget>
-   <class>QDaqLed</class>
-   <extends>QWidget</extends>
-   <header>qled.h</header>
   </customwidget>
  </customwidgets>
  <resources/>
