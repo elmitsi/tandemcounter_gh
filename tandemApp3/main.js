@@ -23,7 +23,7 @@ function create() {
         t.unit = 's';
         
         // create modbus connection to counter device with modbus ifc
-        var mb = mainLoop.appendChild(new QDaqModbusTcp("mb"));
+        var mb = qdaq.mainLoop.appendChild(new QDaqModbusTcp("mb"));
         mb.host = "10.0.5.14";
         mb.port = 502;
         // create beam counter device
@@ -33,8 +33,11 @@ function create() {
         // create beam counter device
         //var beamctr = mainLoop.appendChild(new QDaqJob("beamctr"));
      
-        beamctr.setQDaqProperty('channel',0);
-        beamctr.setQDaqProperty('beamOn',0);
+        beamctr.setQDaqProperty('PrevCnts',0);
+        beamctr.setQDaqProperty('TotalCnts',0);
+        beamctr.setQDaqProperty('counting',0);
+        //beamctr.setQDaqProperty('beamOn',0);
+        
 
         // create beam channel 
         var Ib = beamctr.appendChild(new QDaqChannel("Ib"));
@@ -45,6 +48,14 @@ function create() {
         Ib.unit = 'nA';
         Ib.multiplier = 1;
         //Ib.depth = Math.round(1000/config.mainLoopPeriod); // 1s running average
+        Ib.averaging = 'Running';
+
+        var IbSum = beamctr.appendChild(new QDaqChannel("IbSum"));
+        IbSum.signalName = "Total Beam Current";
+        IbSum.format = 'FixedPoint';
+        IbSum.digits = 2;
+        IbSum.unit = 'nA';
+        IbSum.multiplier = 1;
         Ib.averaging = 'Running';
 
         // create temp data 5 mins
@@ -66,17 +77,23 @@ function create() {
 function createUi() {
         // load the top level ui window
         var mainLoop = qdaq.findChild("mainLoop");
-        var mainUi = ui.loadTopLevelUi('js/main.ui','mainUi');
+        var mainUi = ui.loadTopLevelUi('js/main_init1.ui','mainUi');
+        ui.mainUi.size= 0;
 
-        var led = ui.mainUi.findChild('ledMain');
+        var led = ui.mainUi.findChild('ledBeam');
         qdaq.mainLoop['updateWidgets()'].connect(led['toggle()']);
 
         ui.bind(mainLoop.beamctr.Ib,mainUi.findChild("Ib"));
+        ui.bind(mainLoop.beamctr.IbSum,mainUi.findChild("IbSum"));
+        //ui.bind.(mainLoop.beamctr.StatusMsg, mainUi.findChild("edtStatus"));
+
+        // Connect button
+        var btn = mainUi.findChild('btConnect'); 
+        btn['toggled(bool)'].connect(start); // alternate start function
 
         // Start/Stop button
         var btn = mainUi.findChild('btStart'); 
-        btn['toggled(bool)'].connect(start); // alternate start function
-
+        btn['toggled(bool)'].connect(startCountingt); 
 
         // Range Scale
         btn = mainUi.findChild('cbRange');
@@ -86,14 +103,10 @@ function createUi() {
         // realTime data/bufferedData
         var rtData = qdaq.findChild('rtData');
         var bfData = qdaq.findChild('bfData');
-        btn = mainUi.findChild('btClearRt');
-        btn['clicked()'].connect(rtData.clear);
-        btn = mainUi.findChild('btClearBuff');
-        btn['clicked()'].connect(bfData.clear);
-
+       
          // Reset button
         btn = mainUi.findChild("btReset");
-        btn['clicked()'].connect(rfData.clear);
+        btn['clicked()'].connect(reset);
 
         updatePlot();
 
@@ -155,7 +168,8 @@ function channelList() {
        // var beamctr = qdaq.findChild('beamctr');
         var chlst = [
                     qdaq.mainLoop.t,
-                    qdaq.mainLoop.beamctr.Ib//, qdaq.mainLoop.counts //not created yet,
+                    qdaq.mainLoop.beamctr.Ib,//, qdaq.mainLoop.counts //not created yet,
+                    qdaq.mainLoop.beamctr.IbSum
                     //k2182h.Rh,
                     //k2182h.Th,
                     //cpx.Wh
@@ -173,8 +187,10 @@ function rangeChanged (iRange) {
             2e-3, 6e-3, 2e-2];
         //var loop = qdaq.findChild('beamLoop');
         var Ib = qdaq.findChild('Ib');
+        var IbSum = qdaq.findChild('IbSum')
         var dt = 1; // 1s loop period
         Ib.multiplier = rangeIfs[iRange]*1e9/100./dt;
+        IbSum.multiplier = rangeIfs[iRange]*1e9/100./dt;
 }
 
 function updatePlot () {
@@ -219,20 +235,16 @@ function start(on) {
         var cb = ui.mainUi.findChild('edtLJip');
         var ipaddr = cb.text;
 
-
+        var StatusMsg = ui.mainUi.findChild("edtStatus");
+      
 
         cb = mainUi.findChild('cbRange');
         var rangeIdx = cb.currentIndex;
 
 
-
-       
-
-
-        
         beamctr.interface.close();
         beamctr.interface.host = ipaddr;
-        if (!beamctr.interface.open()) throw("Cannot open MODBUS TCP connection to LabJack beam counter.");
+        if (!beamctr.interface.open()) {StatusMsg.text = "Cannot open MODBUS TCP connection to LabJack beam counter."};
         if (!beamctr.on()) throw("Cannot open LabJack beam counter.");
 
         beamctr.read(3100,2); // read once to reset counts
@@ -247,6 +259,15 @@ function start(on) {
         mainLoop.disarm();
         
     }
+}
+
+function reset(){
+    qdaq.mainLoop.beamctr.TotalCnts = 0;
+    qdaq.mainLoop.bfData.clear();
+}
+
+function startCountingt(on){
+    qdaq.mainLoop.beamctr.counting = on;
 }
 
 

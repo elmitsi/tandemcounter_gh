@@ -1,10 +1,15 @@
 var mb= this;
-var offset = 3100; // LabJack MODBUS address DIO0_EF_READ_A_AND_RESET
-//var offset = 3000; // LabJack MODBUS address DIO0_EF_READ_A
-
-// read pump status registers
+var offset = 3000; // LabJack MODBUS address DIO0_EF_READ_A
+//var offset = 3100; // LabJack MODBUS address DIO0_EF_READ_A_AND_RESET
 var buff = mb.read(offset,2);
-mb.Ib.push(buff[2] + 255*buff[3]);
+var counts = buff.readUInt16LE(2) + buff.readUInt16LE()*65536;
+var DC = counts - mb.PrevCnts;
+mb.PrevCnts = counts;
+if(mb.counting){mb.TotalCnts += DC};
+//mb.TotalCnts += DC
+
+mb.Ib.push(DC);
+mb.IbSum.push(mb.TotalCnts);
 
 //mbctr.IbChan.push(mbctr.channel);
 //mb.beamStatus.push(mbctr.beamOn);
