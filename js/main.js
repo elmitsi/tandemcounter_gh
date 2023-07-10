@@ -171,23 +171,27 @@ function start(on) {
 
         cb = mainUi.findChild('cbRange');
         var rangeIdx = cb.currentIndex;
-
-
+       
+        beamctr.off();
         beamctr.interface.close();
         beamctr.interface.host = ipaddr;
-        if (!beamctr.interface.open()) {StatusMsg.text = "Cannot open MODBUS TCP connection to LabJack beam counter."};
-        if (!beamctr.on()) throw("Cannot open LabJack beam counter.");
 
-        beamctr.read(3000,2); 
+
+        if (!beamctr.interface.open()) {throw("Cannot open MODBUS TCP connection to LabJack beam counter."); StatusMsg.text = "modbus error"};
+        if (!beamctr.on()) {throw("Cannot open LabJack beam counter."); StatusMsg.text = "modbus error"};
+  
+
         var buff = beamctr.read(3000,2); // read once to set initial value of PrevCnts
+        log('got 1st buff size = ' + buff.length)
         beamctr.PrevCnts = buff.readUInt16LE(2) + buff.readUInt16LE()*65536;
 
         beamctr.runCode = textLoad('js/run.js');
 
-      
         rangeChanged(rangeIdx);
-        mainLoop.arm();
-        
+
+        qdaq.mainLoop.arm();
+
+             
     } else {
         mainLoop.disarm();
         
