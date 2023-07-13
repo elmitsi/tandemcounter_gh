@@ -34,7 +34,7 @@ function create() {
         beamctr.setQDaqProperty('PrevCnts',0);
         beamctr.setQDaqProperty('TotalCnts',0);
         beamctr.setQDaqProperty('counting',0);
-        //beamctr.setQDaqProperty('beamOn',0);
+        beamctr.setQDaqProperty('PrSet',0);
         
 
         // create beam channel 
@@ -47,6 +47,7 @@ function create() {
         Ib.multiplier = 1;
         //Ib.depth = Math.round(1000/config.mainLoopPeriod); // 1s running average
         Ib.averaging = 'Running';
+/// !!!!!! CHAnGE IbSum to TotalCnts if possible !!!!!!!!
 
         var IbSum = beamctr.appendChild(new QDaqChannel("IbSum"));
         IbSum.signalName = "Total Beam Current";
@@ -118,6 +119,9 @@ function createUi() {
         btn['toggled(bool)'].connect(updatePlot);
         // 2. plotwindow
         mainLoop.updateWidgets.connect(mainUi.findChild("plotIbvst").replot);
+
+        btn = mainUi.findChild("btEnable");
+        btn['clicked()'].connect(EnablePrSet);
 
         // 5volt start/stop beam button - not ready yet
         //btn = mainUi.findChild('btStart');
@@ -206,9 +210,6 @@ function reset(){
     qdaq.mainLoop.rtData.clear();
 }
 
-function startCountingt(on){
-    qdaq.mainLoop.beamctr.counting = on;
-}
 
 function beamOn(on) {
     var beamctr = qdaq.findChild('beamctr');
@@ -227,6 +228,10 @@ function beamOn(on) {
 function beamOnPressed(on) {
     //log("called..." + (on ? "1" : "0"))
     beamOn(on);
+}
+
+function EnablePrSet(on){
+    qdaq.mainLoop.beamctr.preset = on;
 }
 
 

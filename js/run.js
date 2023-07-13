@@ -1,4 +1,5 @@
 var mb= this;
+var cb = qdaq.findChild('PrSet');
 var offset = 3000; // LabJack MODBUS address DIO0_EF_READ_A
 //var offset = 3100; // LabJack MODBUS address DIO0_EF_READ_A_AND_RESET
 var buff = mb.read(offset,2);
@@ -8,12 +9,18 @@ if(buff.length == 4){
     DC = counts - mb.PrevCnts;
     mb.PrevCnts = counts;
 }
- 
-if(mb.counting){mb.TotalCnts += DC};
+
+
+mb.TotalCnts += DC;
 //mb.TotalCnts += DC
 
 mb.Ib.push(DC);
 mb.IbSum.push(mb.TotalCnts);
+if (mb.preset){
+   if(TotalCnts > prset ){mb.write(2000,0)};
+}
+
+ 
 
 //mbctr.IbChan.push(mbctr.channel);
 //mb.beamStatus.push(mbctr.beamOn);
