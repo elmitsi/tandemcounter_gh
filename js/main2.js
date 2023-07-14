@@ -33,8 +33,9 @@ function create() {
      
         beamctr.setQDaqProperty('PrevCnts',0);
         beamctr.setQDaqProperty('TotalCnts',0);
-        beamctr.setQDaqProperty('counting',0);
-        beamctr.setQDaqProperty('PrSet',0);
+        beamctr.setQDaqProperty('presetCounts',0);
+        beamctr.setQDaqProperty('presetEnable',0);
+        beamctr.setQDaqProperty('beamOn',0);
         
 
         // create beam channel 
@@ -119,9 +120,15 @@ function createUi() {
         btn['toggled(bool)'].connect(updatePlot);
         // 2. plotwindow
         mainLoop.updateWidgets.connect(mainUi.findChild("plotIbvst").replot);
+        mainLoop.updateWidgets.connect(updateStatus);
 
         btn = mainUi.findChild("btEnable");
-        btn['clicked()'].connect(EnablePrSet);
+        btn['toggled(bool)'].connect(EnablePrSet);
+
+        btn = mainUi.findChild("tickBox");
+        btn['toggled(bool)'].connect(tickBoxToggled);
+
+
 
         // 5volt start/stop beam button - not ready yet
         //btn = mainUi.findChild('btStart');
@@ -139,7 +146,7 @@ function rangeChanged (iRange) {
         var IbSum = qdaq.findChild('IbSum')
         var dt = 1; // 1s loop period
         Ib.multiplier = rangeIfs[iRange]*1e9/100./dt;
-        IbSum.multiplier = rangeIfs[iRange]*1e9/100./dt;
+        //IbSum.multiplier = rangeIfs[iRange]*1e9/100./dt;
 }
 
 function updatePlot () {
@@ -156,6 +163,13 @@ function updatePlot () {
         plot1.setTimeScaleX();
         plot1.plot(D.t,D.Ib);
 
+}
+
+function updateStatus(){
+    var mainUi = ui.mainUi;
+    var beamctr = qdaq.findChild('beamctr');  
+    var btBeamOn = mainUi.findChild('btBeamOn');
+    if(beamctr.beamOn != btBeamOn.checked){btBeamOn.toggle();}
 }
 
 function start(on) {
@@ -213,25 +227,28 @@ function reset(){
 
 function beamOn(on) {
     var beamctr = qdaq.findChild('beamctr');
-        beamctr.beamOn = on ? 1 : 0;
-
-        var mainUi = ui.mainUi;
-        var btn = mainUi.findChild('btBeamOn');
-        if (btn.checked!==on) btn.toggle(); //checked=true;
-        for(var i = 0; i < 5; i++){
-           beamctr.write(2000,1);
-           wait(200);
-           beamctr.write(2000,0);
-        }
+    beamctr.beamOn = on ? 1 : 0;
+    beamctr.write(2001,beamctr.beamOn);
+        
 }
 
-function beamOnPressed(on) {
-    //log("called..." + (on ? "1" : "0"))
-    beamOn(on);
-}
 
 function EnablePrSet(on){
-    qdaq.mainLoop.beamctr.preset = on;
+    var beamctr = qdaq.findChild('beamctr');
+    beamctr.presetEnable = on ;
+    var w = ui.mainUi.findChild("PrSet");
+    beamctr.presetCounts = w.value;
+    w.readOnly = on;
+}
+
+function tickBoxToggled(on){
+    var beamctr = qdaq.findChild('beamctr');
+    var btEnable = ui.mainUi.findChild('btEnable');
+    if(!on) {
+        beamctr.presetEnable = 0 ;
+        btEnable.checked = 0;
+    }
+
 }
 
 
