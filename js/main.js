@@ -1,7 +1,8 @@
-/*****************************
+/*****************************.
  * TandemApp
  * 
  * V0.1, EM, July 2023
+ * V0.2, GA+EM, Oct 2023
  * 
  */
 
@@ -33,8 +34,10 @@ function create() {
      
         beamctr.setQDaqProperty('PrevCnts',0);
         beamctr.setQDaqProperty('TotalCnts',0);
-        beamctr.setQDaqProperty('counting',0);
-        //beamctr.setQDaqProperty('beamOn',0);
+        beamctr.setQDaqProperty('presetCounts',0);
+        beamctr.setQDaqProperty('presetEnable',0);
+        beamctr.setQDaqProperty('beamOn',0);
+        
         
 
         // create beam channel 
@@ -47,6 +50,7 @@ function create() {
         Ib.multiplier = 1;
         //Ib.depth = Math.round(1000/config.mainLoopPeriod); // 1s running average
         Ib.averaging = 'Running';
+/// !!!!!! CHAnGE IbSum to TotalCnts if possible !!!!!!!!
 
         var IbSum = beamctr.appendChild(new QDaqChannel("IbSum"));
         IbSum.signalName = "Total Beam Current";
@@ -94,8 +98,8 @@ function createUi() {
         btn['toggled(bool)'].connect(start); // alternate start function
 
         // Start/Stop button
-        var btn = mainUi.findChild('btStart'); 
-        btn['toggled(bool)'].connect(startCountingt); 
+        var btn = mainUi.findChild('btBeamOn'); 
+        btn['toggled(bool)'].connect(beamOn); 
 
         // Range Scale
         btn = mainUi.findChild('cbRange');
@@ -118,10 +122,21 @@ function createUi() {
         btn['toggled(bool)'].connect(updatePlot);
         // 2. plotwindow
         mainLoop.updateWidgets.connect(mainUi.findChild("plotIbvst").replot);
+        mainLoop.updateWidgets.connect(updateStatus);
 
-        // 5volt start/stop beam button - not ready yet
-        btn = mainUi.findChild('btBeamOn');
-        btn['toggled(bool)'].connect(beamOnPressed);
+        btn = mainUi.findChild("btEnable");
+        btn['toggled(bool)'].connect(EnablePrSet);
+
+        btn = mainUi.findChild("tickBox");
+        btn['toggled(bool)'].connect(tickBoxToggled);
+
+        btn = mainUi.findChild("btOperation");
+        btn['toggled(bool)'].connect(operateFunct);
+
+
+        // BTN Save
+        btn = mainUi.findChild('btSave');
+        btn['clicked()'].connect(save);
 
  }
 
@@ -135,7 +150,7 @@ function rangeChanged (iRange) {
         var IbSum = qdaq.findChild('IbSum')
         var dt = 1; // 1s loop period
         Ib.multiplier = rangeIfs[iRange]*1e9/100./dt;
-        IbSum.multiplier = rangeIfs[iRange]*1e9/100./dt;
+        //IbSum.multiplier = rangeIfs[iRange]*1e9/100./dt;
 }
 
 function updatePlot () {
@@ -154,6 +169,17 @@ function updatePlot () {
 
 }
 
+function updateStatus(){
+    var mainUi = ui.mainUi;
+    var beamctr = qdaq.findChild('beamctr');  
+    var btBeamOn = mainUi.findChild('btBeamOn');
+    var mb = qdaq.findChild("mb");
+    if(beamctr.beamOn != btBeamOn.checked){btBeamOn.toggle();}
+    var StatusMsg = ui.mainUi.findChild("edtStatus");
+    StatusMsg.text = mb.isOpen ? "Connected" : "Disconnected";
+
+}
+
 function start(on) {
     //var beamUi = ui.mainUi.findChild('beamCtrl');
     var mainLoop = qdaq.findChild('mainLoop');
@@ -163,11 +189,11 @@ function start(on) {
 
     if (on) {
 
+        log('in start/on=1')
+
         var cb = ui.mainUi.findChild('edtLJip');
         var ipaddr = cb.text;
 
-        var StatusMsg = ui.mainUi.findChild("edtStatus");
-      
 
         cb = mainUi.findChild('cbRange');
         var rangeIdx = cb.currentIndex;
@@ -175,11 +201,12 @@ function start(on) {
         beamctr.off();
         beamctr.interface.close();
         beamctr.interface.host = ipaddr;
+        
+    
 
 
         if (!beamctr.interface.open()) {throw("Cannot open MODBUS TCP connection to LabJack beam counter."); StatusMsg.text = "modbus error"};
         if (!beamctr.on()) {throw("Cannot open LabJack beam counter."); StatusMsg.text = "modbus error"};
-  
 
         var buff = beamctr.read(3000,2); // read once to set initial value of PrevCnts
         log('got 1st buff size = ' + buff.length)
@@ -190,35 +217,74 @@ function start(on) {
         rangeChanged(rangeIdx);
 
         qdaq.mainLoop.arm();
-
+        
              
     } else {
         mainLoop.disarm();
-        
+        var StatusMsg = ui.mainUi.findChild("edtStatus");
+        StatusMsg.text = 'Disconnected';
+        this.operateFunct(0);
     }
 }
 
 function reset(){
     qdaq.mainLoop.beamctr.TotalCnts = 0;
     qdaq.mainLoop.bfData.clear();
+    qdaq.mainLoop.rtData.clear();
 }
 
-function startCountingt(on){
-    qdaq.mainLoop.beamctr.counting = on;
-}
 
 function beamOn(on) {
     var beamctr = qdaq.findChild('beamctr');
-        beamctr.beamOn = on ? 1 : 0;
-
-        var mainUi = ui.mainUi;
-        var btn = mainUi.findChild('btBeamOn');
-        if (btn.checked!==on) btn.toggle(); //checked=true;
+    beamctr.beamOn = on ? 1 : 0;
+    beamctr.write(2002,beamctr.beamOn);
+        
 }
 
-function beamOnPressed(on) {
-    //log("called..." + (on ? "1" : "0"))
-    beamOn(on);
+
+function EnablePrSet(on){
+    var beamctr = qdaq.findChild('beamctr');
+    beamctr.presetEnable = on ;
+    var w = ui.mainUi.findChild("PrSet");
+    beamctr.presetCounts = w.value;
+    w.readOnly = on;
+}
+
+function tickBoxToggled(on){
+    var beamctr = qdaq.findChild('beamctr');
+    var btEnable = ui.mainUi.findChild('btEnable');
+    if(!on) {
+        beamctr.presetEnable = 0 ;
+        btEnable.checked = 0;
+    }
+
+}
+
+function operateFunct(on){
+    var mainUi = ui.mainUi;
+    var  btOperation = mainUi.findChild("btOperation");
+    var btBeamOn = mainUi.findChild('btBeamOn')
+    if(!on){
+        btBeamOn.setChecked(0);
+        btOperation.setChecked(0);
+    }
+    
+
+}
+
+function save()  {
+   
+    var bfData = qdaq.mainLoop.bfData;
+   // i++;
+    //textSave(bfData.toString(), "./data/.autoNumber");
+    var fname = "./data/" + ("000" + i).slice (-4) + ".txt";
+    //var timestamp = Date().toString();
+
+    //qdaq.mainLoop.comment1 = myui.findChild('edtComment1').plainText;
+    //qdaq.mainLoop.comment2 = myui.findChild('edtComment2').plainText;
+
+    h5write(qdaq,fname);
+   
 }
 
 

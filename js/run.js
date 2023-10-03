@@ -21,7 +21,7 @@ mb.Ib.push(DC);
 mb.IbSum.push(mb.TotalCnts);
 if (mb.presetEnable) {
     if (mb.TotalCnts >= mb.presetCounts) {
-        mb.write(2001,0); 
+        mb.write(2002,0); 
         mb.beamOn = 0;
     }
 }
