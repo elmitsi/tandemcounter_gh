@@ -47,7 +47,7 @@ function create() {
         Ib.format = 'FixedPoint';
         Ib.digits = 2;
         Ib.unit = 'nA';
-        Ib.multiplier = 1;
+        Ib.multiplier = 1e9;
         //Ib.depth = Math.round(1000/config.mainLoopPeriod); // 1s running average
         Ib.averaging = 'Running';
 /// !!!!!! CHAnGE IbSum to TotalCnts if possible !!!!!!!!
@@ -113,6 +113,10 @@ function createUi() {
          // Reset button
         btn = mainUi.findChild("btReset");
         btn['clicked()'].connect(reset);
+
+        // About button/Helpfile
+        var btn = mainUi.findChild('btHelp'); 
+        btn['clicked()'].connect(popup_funct);  
 
         updatePlot();
 
@@ -270,6 +274,16 @@ function operateFunct(on){
     }
     
 
+}
+
+function popup_funct(){
+    var Ui_popup = ui.loadTopLevelUi('js/main_popup.ui','Ui_popup');
+    Ui_popup.size= 0;
+    Ui_popup.show();
+    var OkButton = Ui_popup.findChild("OkBtn");
+ //   if(OkButton['toggled(bool)']){Ui_popup.hide()};
+   // var Helpfile = mainUi.findChild("Helpfile")
+    //Helpfile.setVisible(true);
 }
 
 function save()  {
