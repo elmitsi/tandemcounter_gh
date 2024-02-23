@@ -291,7 +291,7 @@ function popup_funct(){
     OkButton['clicked(bool)'].connect(close_popup);
 }
 
-function close_popup(on){
+function close_popup(){
     var Ui_popup = ui.Ui_popup;
     Ui_popup.hide()
 }
