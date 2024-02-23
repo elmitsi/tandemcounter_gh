@@ -3,6 +3,7 @@
  * 
  * V0.1, EM, July 2023
  * V0.2, GA+EM, Oct 2023
+ * V0.3, GA+EM, Feb 2024
  * 
  */
 
@@ -78,6 +79,8 @@ function create() {
         rtData.channels = chList;
         bfData.channels = chList;
 
+        //
+
 }
 
 function createUi() {
@@ -116,7 +119,7 @@ function createUi() {
 
         // About button/Helpfile
         var btn = mainUi.findChild('btHelp'); 
-        btn['clicked()'].connect(popup_funct);  
+        btn['clicked()'].connect(popup_funct); 
 
         updatePlot();
 
@@ -276,28 +279,44 @@ function operateFunct(on){
 
 }
 
-function popup_funct(){
+function create_popupui(){
     var Ui_popup = ui.loadTopLevelUi('js/main_popup.ui','Ui_popup');
-    Ui_popup.size= 0;
+}
+
+function popup_funct(){
+    var Ui_popup = ui.Ui_popup;
+   // Ui_popup.size= 0;
     Ui_popup.show();
     var OkButton = Ui_popup.findChild("OkBtn");
- //   if(OkButton['toggled(bool)']){Ui_popup.hide()};
-   // var Helpfile = mainUi.findChild("Helpfile")
-    //Helpfile.setVisible(true);
+    OkButton['clicked(bool)'].connect(close_popup);
+}
+
+function close_popup(on){
+    var Ui_popup = ui.Ui_popup;
+    Ui_popup.hide()
 }
 
 function save()  {
-   
+    var i = textLoad(appPath + "./data/.autoNumber");
+        i++;
+        textSave(i.toString(),appPath + "./data/.autoNumber");
+        var fname = appPath + "../data/" + ("000" + i).slice (-4) + ".h5";
+    //    var timestamp = Date().toString();
+
+        
+    //    var myui = ui.mainUi.findChild('dataCtrl');
+
+        h5write(qdaq,fname);
     var bfData = qdaq.mainLoop.bfData;
    // i++;
     //textSave(bfData.toString(), "./data/.autoNumber");
-    var fname = "./data/" + ("000" + i).slice (-4) + ".txt";
+    //var fname = "./data/" + ("000" + i).slice (-4) + ".txt";
     //var timestamp = Date().toString();
 
     //qdaq.mainLoop.comment1 = myui.findChild('edtComment1').plainText;
     //qdaq.mainLoop.comment2 = myui.findChild('edtComment2').plainText;
 
-    h5write(qdaq,fname);
+    //h5write(qdaq,fname);
    
 }
 
@@ -306,6 +325,7 @@ importExtension("qdaq-filters")
 importExtension("qdaq-interfaces")
 create();
 createUi();
+create_popupui();
 qdaq.mainLoop.arm();
 // mainCtrl.arm(1);
 
