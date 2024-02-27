@@ -11,7 +11,7 @@ if(buff.length == 4){
 }
 
 // *** FOR TESTING !!
-if (mb.beamOn) DC = 10;
+//if (mb.beamOn) DC = 10;
 
 
 mb.TotalCnts += DC;
