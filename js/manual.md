@@ -1,11 +1,31 @@
 # Tandem Counter
-**TandemCounter** is an application for opening and closing beam Farraday Cup and counting events during beam operation at NCSR Tandem laboratory. It is based on appropriate connection of [LabJack T7 - Pro](https://labjack.com/products/labjack-t7-pro), a multifunction DAQ that can be connected by means of USB, Ethernet and WiFi. 
+**TandemCounter** is an application for opening and closing the beam Farraday Cup and counting events during beam operation at NCSR Tandem laboratory. It is based on appropriate connection of [LabJack T7 - Pro](https://labjack.com/products/labjack-t7-pro), a multifunction DAQ that can be connected by means of USB, Ethernet and WiFi. 
 
-This manual describes the operation of this application in detail. A quick guide on using it can be found [here](https://gitlab.com/qdaq/tandemcounter/-/blob/main/js/README.md?ref_type=heads), or iside the "About" option in the actual application. This Manual is divided in following sections:
+"Beam on/off" task refers to the ability to control the faraday cup located inside the tandem accelerator hall. This faraday cup is either inside beam line, thus blocking ion beam, or out and letting ion beam to pass through the line. First case is "Beam off" and 0 voltage is supplied to the control cirquit, and latter case is "Beam on" and 24 V are supplied. Current application controls voltage supply by controlling a relay located behind Tandem control panel.
+
+Beam counter task records number of ions arriving on a target. That target is connected to Tandem console's Current Integrator (CI) and CI's digital output is connected to LabJack in order to record counts on TandemCounter application  along with beam current. 
+
+Aforementioned tasks are combined in "Preset" task that turns "Beam off" when a preset number of counts is reached.
+
+This manual describes the operation of TandemCounter application in detail. A quick guide on using it can be found [here](https://gitlab.com/qdaq/tandemcounter/-/blob/main/js/README.md?ref_type=heads), or iside the "About" option in the actual application. This Manual is divided in following sections:
 
 1. **Physical Connections**
 2. **LabJack**
-3. **Programming**
+
+
+## Physical Connections
+- **Beam on/off:** 
+  
+  As already mentioned, this task is performed by opening and closing the faraday cup located inside accelerator's hall which is controlled by a 24 V supply. This supply can either be delivered in "Manual" mode, by a closed cirquit controlled soleley by the computer located in the console of the accelerator, or in "Auto" mode, where the supply is controlled by a [BMY relay](https://www.beta.com.tw/products_detail/57.htm) located at the back of the console. That relay is controlled by a 3.3 V supply provided by LabJack through our application. 
+
+- **Counter**
+  Digital output from console's Current Integrator is driven to FIO0 (digital input/output channel) and these data are programmed to be recorded on TandemCounter application.
+
+These connections are shortly described in the following scheme:
+
+![First Draft  Diagramm](2_first_draft_electric_design.png)
+*Wiring diagramm*
+
 
 ## LabJack T7-Pro
 Labjack T7-Pro, a multifunctional DAQ, acts as a Modbus-TCP server. Modbus-TCP is the protocol that describes how to interpret the data stream. A server will wait for commands to be sent to it from a client. A
@@ -44,12 +64,18 @@ In current application, two actions are performed:
 
 ![LabJack Physical Connection](Labjack_overview.resized.png)
 *LabJack T7 physical connections*
+![LabJack Block diagramm](block_diagramm.resized.png)
+*LabJack Block Diagramm*
 
   
 | Operation  |Position| LJM Library name | Address  | Type | Access |
 | ----------- | ------- | -------- | -------- | ----------- | ------|
 |Beam On/Off|FIO2|  FIO2/ DIO2 | 2002 | UINT16 | R/W|
 |Counter| FIO0 | DIO0_EF_READ_A | 3000 | UINT32| R |
+
+In case of Beam On/Off FIO2 State register is streamed, and a bit is connectred to the internal 3.3 V supply.
+
+In case of counter, maximum edge rate is 20k edges/sec.
 
 #### Programming
 Programming full details can be found in next section. Nevertheless, a short description on the implementation of these actions inside our software is given, as part of connection chapter. 
