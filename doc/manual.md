@@ -1,41 +1,62 @@
-# Tandem Counter
-**TandemCounter** is an application for opening and closing the beam Farraday Cup and counting events during beam operation at NCSR Tandem laboratory. It is based on appropriate connection of [LabJack T7 - Pro](https://labjack.com/products/labjack-t7-pro), a multifunction DAQ that can be connected by means of USB, Ethernet and WiFi. 
+# NCSRD Tandem accelerator Beam Operation
 
-"Beam on/off" task refers to the ability to control the faraday cup located inside the tandem accelerator hall. This faraday cup is either inside beam line, thus blocking ion beam, or out and letting ion beam to pass through the line. First case is "Beam off" and 0 voltage is supplied to the control cirquit, and latter case is "Beam on" and 24 V are supplied. Current application controls voltage supply by controlling a relay located behind Tandem control panel.
+Users of the NCSRD Tandem accelerator can utilize the Beam Operation system to perform the following tasks:
 
-Beam counter task records number of ions arriving on a target. That target is connected to Tandem console's Current Integrator (CI) and CI's digital output is connected to LabJack in order to record counts on TandemCounter application  along with beam current. 
+- **Turn the ion beam on or off** remotely from a control computer, either by user action or automatically after a specified integrated total beam charge has been acheived 
+- Get a **real-time beam current measurement** and a plot as a function of time
+- Get an indication for the **integrated total ion beam charge** during an irradiation
+- Set a **Preset** total beam charge after which the beam is automatically switched off
 
-Aforementioned tasks are combined in "Preset" task that turns "Beam off" when a preset number of counts is reached.
+The Beam Operation system comprises of the following components:
 
-This manual describes the operation of TandemCounter application in detail. A quick guide on using it can be found [here](https://gitlab.com/qdaq/tandemcounter/-/blob/main/js/README.md?ref_type=heads), or iside the "About" option in the actual application. This Manual is divided in following sections:
+1. The [TandemCounter application](https://gitlab.com/qdaq/tandemcounter) which can be downloaded  and installed on any computer.
+2. The [LabJack T7 - Pro](https://labjack.com/products/labjack-t7-pro), multifunction DAQ device. 
+3. The **Current Integrator** and the **beam control switch circuit** at the Tandem console.
+
+This manual describes in detail the connections and operation of the various components as well as the TandemCounter application. A quick guide for the app can be found [here](https://gitlab.com/qdaq/tandemcounter/-/blob/main/js/README.md?ref_type=heads), or by selecting the "About" option from inside the actual application. 
+
+The Manual is divided in the following sections:
 
 1. **Physical Connections**
-2. **LabJack**
+2. **LabJack T7 details**
 
 
 ## Physical Connections
 - **Beam on/off:** 
   
-  As already mentioned, this task is performed by opening and closing the faraday cup located inside accelerator's hall which is controlled by a 24 V supply. This supply can either be delivered in "Manual" mode, by a closed cirquit controlled soleley by the computer located in the console of the accelerator, or in "Auto" mode, where the supply is controlled by a [BMY relay](https://www.beta.com.tw/products_detail/57.htm) located at the back of the console. That relay is controlled by a 3.3 V supply provided by LabJack through our application. 
+  The ion beam is switched on and off by a Faraday cup (FC) located inside the accelerator's hall. The FC is operated by a 24 V DC voltage supplied from the Tandem console. The beam control switch (see the schematic) selects the mode of operation:
+  - In *"Manual"* mode the 24 VDC are passed directly to the accelerator and the FC is controlled by the Tandem operator
+  - In *"Auto"* mode the 24 VDC supply is controlled by a [BMY relay switch](https://www.beta.com.tw/products_detail/57.htm) operated by a 3.3 V TTL voltage from LabJack-T7. Thus, a control computer running the **TandemCounter** app can connect to LabJack-T7 and operate the beam.
 
-- **Counter**
-  Digital output from console's Current Integrator is driven to FIO0 (digital input/output channel) and these data are programmed to be recorded on TandemCounter application.
+- **Beam current measurement / Counter**
+  
+  The ion beam current from an experiment is typically sent to the console's Current Integrator (CI). This instrument has a digital output which gives TTL pulses at a frequency proportional to the measured current. A pulse frequency of 100Hz corresponds to the full-scale current reading. The digital output from the CI is driven to LabJack's FIO0 digital input channel, which is configured to operate as a pulse counter. The pulse count measurements are transmitted to the **TandemCounter** application and converted to beam current.
 
-These connections are shortly described in the following scheme:
+The connection between computer and LabJack is through the common ethernet network.
+The **LabJack IP address is 10.0.5.14**.
+
+The connections are shown in the following schematic:
 
 ![First Draft  Diagramm](2_first_draft_electric_design.png)
 *Wiring diagramm*
 
 
 ## LabJack T7-Pro
-Labjack T7-Pro, a multifunctional DAQ, acts as a Modbus-TCP server. Modbus-TCP is the protocol that describes how to interpret the data stream. A server will wait for commands to be sent to it from a client. A
-computer acts as the client when making requests of the server. In our case, computer running **Tandem Counter** software is the client. (LabJack also provides its own client-solution with gui which is named "Kipling" and can be downloaded from [here](https://labjack.com/pages/support?doc=/software-driver/labjack-applications/kipling/#:~:text=Kipling%20is%20a%20configuration) along with on-board Lua Scripts options).
-### Connection Protocols
-#### Modbus Protocol
+
+The Labjack T7-Pro, a multifunctional DAQ, acts as a Modbus-TCP server. Modbus-TCP is the protocol that describes how to interpret the data stream. A server will wait for commands to be sent to it from a client. A
+computer acts as the client when making requests of the server. 
+
+In our case, a computer running the **TandemCounter** app is the client. 
+
+LabJack also provides its own gui software which is named "Kipling" and can be downloaded from [here](https://labjack.com/pages/support?doc=/software-driver/labjack-applications/kipling/#:~:text=Kipling%20is%20a%20configuration). Kipling provides access to all LabJack functions, input/output and configuration options.
+
+Apart from Modbus-TCP the device can be connected by USB and WiFi and can be programmed directly by the dedicated open-source and cross-platform library LJM.
+
+### Modbus Protocol details
 Modbus TCP is a register based protocol. Registers store values which can be read from or
-written to. Each register represents a configuration, measurement, or variable. In this device registers are both readable and writable.
-( All of the Modbus registers that are supported are contained in a list called
-the [Modbus Map](https://files.labjack.com/datasheets/LabJack-T-Series-Datasheet.pdf#file%3A///root/book.html.1.html%23docsie-title-7). The map allows users to quickly look up any available operations.)
+written to. Each register represents a configuration option, a measurement, or a variable. In the LabJack device registers are both readable and writable.
+
+All of the Modbus registers that are supported are listed in the so-called [Modbus Map](https://files.labjack.com/datasheets/LabJack-T-Series-Datasheet.pdf#file%3A///root/book.html.1.html%23docsie-title-7). The map allows users to quickly look up any available operations.
 
 The word “register” is often used with two different meanings. The Modbus protocol defines a
 register as a single 16-bit value which resides at a single address within the Modbus map. A
@@ -49,11 +70,7 @@ write-only, or read-write. Some addresses point to buffers that can access more 
 within the Modbus address range. See [Buffer Registers](https://files.labjack.com/datasheets/LabJack-T-Series-Datasheet.pdf#file%3A///root/book.html.1.html%23section-header-two-cm3lk).
 
 In-depth information about Modbus TCP can be found at [modbus.org](https://modbus.org/) and a summary of all LabJack Modbus protocol implementation details can be found in [LabJack protocol Details](https://labjack.com/pages/support?doc=%2Fsoftware-driver%2Fdirect-modbus-tcp%2Fprotocol-details%2F).
-#### High-level LJM library
-LJM is a cross-platform library. It allows users to access device registers by name. For
-example, "AIN4" for analog input 4. Example code is available for different languages.
-The LJM library can easily integrate T-series devices into a variety of existing software
-frameworks and abstracts away most Modbus TCP details in order to simlify software development. **The LJM library is the recommended programming interface for LabJack T7 device**.
+
 
 ### Physical Connection and Programming
 In current application, two actions are performed: 
@@ -68,14 +85,14 @@ In current application, two actions are performed:
 *LabJack Block Diagramm*
 
   
-| Operation  |Position| LJM Library name | Address  | Type | Access |
+| Operation  |Channel| LJM Library name | Modbus Address  | Type | Access |
 | ----------- | ------- | -------- | -------- | ----------- | ------|
 |Beam On/Off|FIO2|  FIO2/ DIO2 | 2002 | UINT16 | R/W|
 |Counter| FIO0 | DIO0_EF_READ_A | 3000 | UINT32| R |
 
-In case of Beam On/Off FIO2 State register is streamed, and a bit is connectred to the internal 3.3 V supply.
+In case of Beam On/Off, the output of digital channel FIO2 is 0 or 3.3 V depending on the value of MODBUS register #2002, 0 or 1, respectively.
 
-In case of counter, maximum edge rate is 20k edges/sec.
+In case of the counter, the number of pulses counted at the input channel FIO0 can be read from MODBUS address 3000 as a 32-bit unsigned integer. The maximum supported pulse rate is 20kHz.
 
 #### Programming
 Programming full details can be found in next section. Nevertheless, a short description on the implementation of these actions inside our software is given, as part of connection chapter. 
