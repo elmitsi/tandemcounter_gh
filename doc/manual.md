@@ -37,7 +37,7 @@ The **LabJack IP address is 10.0.5.14**.
 
 The connections are shown in the following schematic:
 
-![First Draft  Diagramm](2_first_draft_electric_design.png)
+![Diagramm](draft_electric_design.png)
 *Wiring diagramm*
 
 
