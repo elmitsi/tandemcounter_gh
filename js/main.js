@@ -87,7 +87,6 @@ function createUi() {
         // load the top level ui window
         var mainLoop = qdaq.findChild("mainLoop");
         var mainUi = ui.loadTopLevelUi('js/main.ui','mainUi');
-        ui.mainUi.size= 0;
 
         var led = ui.mainUi.findChild('ledBeam');
         qdaq.mainLoop['updateWidgets()'].connect(led['toggle()']);
