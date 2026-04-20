@@ -22,19 +22,62 @@ The Manual is divided in the following sections:
 
 
 ## Physical Connections
-- **Beam on/off:** 
+
+### **Beam on/off:** 
   
   The ion beam is switched on and off by a Faraday cup (FC) located inside the accelerator's hall. The FC is operated by a 24 V DC voltage supplied from the Tandem console. The beam control switch (see the schematic) selects the mode of operation:
   - In *"Manual"* mode the 24 VDC are passed directly to the accelerator and the FC is controlled by the Tandem operator
   - In *"Auto"* mode the 24 VDC supply is controlled by a [BMY relay switch](https://www.beta.com.tw/products_detail/57.htm) operated by a 3.3 V TTL voltage from LabJack-T7. Thus, a control computer running the **TandemCounter** app can connect to LabJack-T7 and operate the beam.
 
-- **Beam current measurement / Counter**
+### **Beam current measurement / Counter**
   
   The ion beam current from an experiment is typically sent to the console's Current Integrator (CI). This instrument has a digital output which gives TTL pulses at a frequency proportional to the measured current. A pulse frequency of 100Hz corresponds to the full-scale current reading. The digital output from the CI is driven to LabJack's FIO0 digital input channel, which is configured to operate as a pulse counter. The pulse count measurements are transmitted to the **TandemCounter** application and converted to beam current.
 
+### **Beam current measurement / Range**
+  
+  The console CI has a digital 4 channel output (DIO) which corresponds to the scale of the instrument (from 2 nA to 20 mA).
+
+  The 4 DIO plus GND are available on a 5-pin Amphenol connector on the back side of the CI. The connector pins are labeled: A-B-C-D-E, where E is GND.
+
+  ![amphenol 1](./ci_dio_amphenol5pin_1.jpg)![amphenol 2](./ci_dio_amphenol5pin_2.jpg)
+
+  The correspondence is as shown in the following table:
+
+  | Scale (A) | A   | B   | C   | D   |
+  | --------- | --- | --- | --- | --- |
+  | 2e-2      | 0   | 0   | 0   | 1   |
+  | 6e-3      | 0   | 0   | 1   | 0   |
+  | 2e-3      | 0   | 0   | 1   | 1   |
+  | 6e-4      | 0   | 1   | 0   | 0   |
+  | 2e-4      | 0   | 1   | 0   | 1   |
+  | 6e-5      | 0   | 1   | 1   | 0   |
+  | 2e-5      | 0   | 1   | 1   | 1   |
+  | 6e-6      | 1   | 0   | 0   | 0   |
+  | 2e-6      | 1   | 0   | 0   | 1   |
+  | 6e-7      | 1   | 0   | 1   | 0   |
+  | 2e-7      | 1   | 0   | 1   | 1   |
+  | 6e-8      | 1   | 1   | 0   | 0   |
+  | 2e-8      | 1   | 1   | 0   | 1   |
+  | 6e-9      | 1   | 1   | 1   | 0   |
+  | 2e-9      | 1   | 1   | 1   | 1   |
+
+The 4 DIOs are connected to LabJack T7's channels EIO0 - EIO3 according to the following table
+
+| Amphenol pin | Cable Clr | LJ-T7 Channel | Modbus Address |
+| ------------ | --------- | ------------- | -------------- |
+| A            | Orange    | EIO0          | 2011           |
+| B            | Yellow    | EIO1          | 2010           |
+| C            | Green     | EIO2          | 2009           |
+| D            | Blue      | EIO3          | 2008           |
+| E            | Mauve     | GND           |                |
+
+### Ethernet
+
 The connection between computer and LabJack is through the common ethernet network.
+
 The **LabJack IP address is 10.0.5.14**.
 
+### Dia
 The connections are shown in the following schematic:
 
 ![Diagramm](draft_electric_design.png)
@@ -85,14 +128,16 @@ In current application, two actions are performed:
 *LabJack Block Diagramm*
 
   
-| Operation  |Channel| LJM Library name | Modbus Address  | Type | Access |
-| ----------- | ------- | -------- | -------- | ----------- | ------|
-|Beam On/Off|FIO2|  FIO2/ DIO2 | 2002 | UINT16 | R/W|
-|Counter| FIO0 | DIO0_EF_READ_A | 3000 | UINT32| R |
+| Operation   | Channel | LJM Library name | Modbus Address | Type   | Access |
+| ----------- | ------- | ---------------- | -------------- | ------ | ------ |
+| Beam On/Off | FIO2    | FIO2/ DIO2       | 2002           | UINT16 | R/W    |
+| Counter     | FIO0    | DIO0_EF_READ_A   | 3000           | UINT32 | R      |
+| Scale Code  | EIO0:3  | DIO8             | 2008-2011      | UINT16 | R      |
 
-In case of Beam On/Off, the output of digital channel FIO2 is 0 or 3.3 V depending on the value of MODBUS register #2002, 0 or 1, respectively.
+- **Beam On/Off**: the output of digital channel FIO2 is 0 or 3.3 V depending on the value of MODBUS register #2002, 0 or 1, respectively.
 
-In case of the counter, the number of pulses counted at the input channel FIO0 can be read from MODBUS address 3000 as a 32-bit unsigned integer. The maximum supported pulse rate is 20kHz.
+- **Counter**: the number of pulses counted at the input channel FIO0 can be read from MODBUS address 3000 as a 32-bit unsigned integer. The maximum supported pulse rate is 20kHz.
+- **Scale Code**: the 4-bit scale code can be read from MODBUS addresses 2008:2011
 
 #### Programming
 Programming full details can be found in next section. Nevertheless, a short description on the implementation of these actions inside our software is given, as part of connection chapter. 
@@ -105,15 +150,18 @@ Programming full details can be found in next section. Nevertheless, a short des
 4. **Counter**: Initially read if there are any previous counts. Then keep reading counts (read by LabJack) and keep track of previous counts, current counts and total counts so far. These tasks arre performed as follows:
 > var buff = beamctr.read(3000,2); // read once to set initial value of PrevCnts
 >beamctr.PrevCnts = buff.readUInt16LE(2) + buff.readUInt16LE()*65536;
+5. **Scale**: read the 4 bits of the scale and convert to a number
 
-> [ ....... ]
-> 
-> if(buff.length == 4){
+Example QDaq/QtScript code:
+```javascript
+var buff = beamctr.read(3000,2);
+if(buff.length == 4){
     var counts = buff.readUInt16LE(2) + buff.readUInt16LE()*65536;
     DC = counts - mb.PrevCnts;
     mb.PrevCnts = counts;
 }
->mb.TotalCnts += DC;
+mb.TotalCnts += DC;
+```
 
 
 
