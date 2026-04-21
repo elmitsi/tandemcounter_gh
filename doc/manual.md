@@ -35,7 +35,7 @@ The Manual is divided in the following sections:
 
 ### **Beam current measurement / Range**
   
-  The console CI has a digital 4 channel output (DIO) which corresponds to the scale of the instrument (from 2 nA to 20 mA).
+  The console CI has a digital 4 channel output (DIO) which corresponds to the FS ranges of the instrument (from 2 nA to 20 mA).
 
   The 4 DIO plus GND are available on a 5-pin Amphenol connector on the back side of the CI. The connector pins are labeled: A-B-C-D-E, where E is GND.
 
@@ -43,7 +43,7 @@ The Manual is divided in the following sections:
 
   The correspondence is as shown in the following table:
 
-  | Scale (A) | A   | B   | C   | D   |
+  | Range (A) | A   | B   | C   | D   |
   | --------- | --- | --- | --- | --- |
   | 2e-2      | 0   | 0   | 0   | 1   |
   | 6e-3      | 0   | 0   | 1   | 0   |
@@ -69,7 +69,7 @@ The 4 DIOs are connected to LabJack T7's channels EIO0 - EIO3 according to the f
 | B            | Yellow    | EIO1          | 2010           |
 | C            | Green     | EIO2          | 2009           |
 | D            | Blue      | EIO3          | 2008           |
-| E            | Mauve     | GND           |                |
+| E            | Purple    | GND           |                |
 
 ### Ethernet
 
@@ -77,7 +77,10 @@ The connection between computer and LabJack is through the common ethernet netwo
 
 The **LabJack IP address is 10.0.5.14**.
 
-### Dia
+The MODBUS TCP protocol is available at the standard ethernet **port 502**.
+
+### Diagram
+
 The connections are shown in the following schematic:
 
 ![Diagramm](draft_electric_design.png)
@@ -115,12 +118,16 @@ within the Modbus address range. See [Buffer Registers](https://files.labjack.co
 In-depth information about Modbus TCP can be found at [modbus.org](https://modbus.org/) and a summary of all LabJack Modbus protocol implementation details can be found in [LabJack protocol Details](https://labjack.com/pages/support?doc=%2Fsoftware-driver%2Fdirect-modbus-tcp%2Fprotocol-details%2F).
 
 
-### Physical Connection and Programming
-In current application, two actions are performed: 
-- opening and closing beam farraday cup - **"Beam ON/OFF"**
-- counting events during irradiation - **"Counter"**
+### Physical Connections and Programming
 
-**Physical connections** and their interpretation according to LJM Library and Modbus TCP protocol are:
+`TandemCounter` performs the following: 
+- Opening and closing the beam farraday cup - **"Beam ON/OFF"**
+- Counting the current integrator "beam counts" - **"Counter"**
+- Read the current integrator range and convert counts to charge
+
+**Physical connections** connections are listed in the following table.
+
+Also shown are the signal names according to LJM Library and the corresponding Modbus addresses.
 
 ![LabJack Physical Connection](Labjack_overview.resized.png)
 *LabJack T7 physical connections*
@@ -132,36 +139,52 @@ In current application, two actions are performed:
 | ----------- | ------- | ---------------- | -------------- | ------ | ------ |
 | Beam On/Off | FIO2    | FIO2/ DIO2       | 2002           | UINT16 | R/W    |
 | Counter     | FIO0    | DIO0_EF_READ_A   | 3000           | UINT32 | R      |
-| Scale Code  | EIO0:3  | DIO8             | 2008-2011      | UINT16 | R      |
+| Range Code  | EIO0:3  | DIO8:11          | 2008:2011      | UINT16 | R      |
 
 - **Beam On/Off**: the output of digital channel FIO2 is 0 or 3.3 V depending on the value of MODBUS register #2002, 0 or 1, respectively.
 
 - **Counter**: the number of pulses counted at the input channel FIO0 can be read from MODBUS address 3000 as a 32-bit unsigned integer. The maximum supported pulse rate is 20kHz.
-- **Scale Code**: the 4-bit scale code can be read from MODBUS addresses 2008:2011
+  
+- **Range Code**: the 4-bit range code output is connected to digital ports 8 to 11 and can be read from MODBUS addresses 2008:2011
 
-#### Programming
-Programming full details can be found in next section. Nevertheless, a short description on the implementation of these actions inside our software is given, as part of connection chapter. 
+#### Programming 
 
-**TandemCounter** application is a javascript file on top of [qdaq](https://gitlab.com/qdaq) framework, thus taking advantage of objects and jobs created within. Omitting details regarding objects' hierarchy and referring only to "*beamctr*" which is a QDaq Device with ModBus TCP interface, two aforementioned main jobs are performed as follows in short:
-1. Create **beamctr** QDaq Device
-2. Define its **Interface**, meaning its digital communication, as Modbus TCP protocol and create connection with **host the ip address** and **port number = 502**.
-3. **_Beam ON/OFF_** : Communicate with Digital Input/Output channel DIO2 by writing beam status (0/1) at its register (according to previous table). 
-> beamctr.write(2002,0/1)
-4. **Counter**: Initially read if there are any previous counts. Then keep reading counts (read by LabJack) and keep track of previous counts, current counts and total counts so far. These tasks arre performed as follows:
-> var buff = beamctr.read(3000,2); // read once to set initial value of PrevCnts
->beamctr.PrevCnts = buff.readUInt16LE(2) + buff.readUInt16LE()*65536;
-5. **Scale**: read the 4 bits of the scale and convert to a number
+`TandemCounter` is written in QtScript/Javascript and is executed by the [qdaq](https://gitlab.com/qdaq) framework. 
 
-Example QDaq/QtScript code:
+Here we omit the full object hierarchy and refer only to `beamctr` which is a `QDaqDevice` with a `QDaqModbusTcp` interface. We assume these objects have been created and initialized succesfully.
+
+To perform the **_Beam ON/OFF_** we write a digital value `x = 0 or 1` to the Digital Input/Output channel DIO2 by the following command
+```javascript 
+beamctr.write(2002,x)
+```
+where 2002 is the corresponding MODBUS register.
+
+Obtaining the beam current or beam counts is shown in the following example:
 ```javascript
+
+// read MODBUS registers 3000:3001
 var buff = beamctr.read(3000,2);
 if(buff.length == 4){
+    // convert to counts
     var counts = buff.readUInt16LE(2) + buff.readUInt16LE()*65536;
-    DC = counts - mb.PrevCnts;
-    mb.PrevCnts = counts;
 }
-mb.TotalCnts += DC;
+
+// read range code from MODBUS regs 2008:2011
+var iRange = beamctr.read(2008);
+iRange += beamctr.read(2009) * 2;
+iRange += beamctr.read(2010) * 4;
+iRange += beamctr.read(2011) * 8;
+
+// nA full scale - 16 values, valid range 1-15
+var rangeIfs = [0, 2e7, 6e6, 2e6, 6e5, 2e5, 6e4, 2e4,
+    6e3, 2e3, 6e2, 2e2, 6e1, 2e1,
+    6e0, 2e0];
+
+// convert to FS range in nA
+var Range = rangeIfs[iRange]; 
 ```
+
+For a complete example see [testLJsimple.js](../test/testLJsimple.js).
 
 
 
